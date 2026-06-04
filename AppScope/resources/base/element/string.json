@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "FinanceMind"
+    },
+    {
+      "name": "camera_permission_reason",
+      "value": "用于拍摄票据照片以进行OCR识别"
+    },
+    {
+      "name": "media_permission_reason",
+      "value": "用于读取拍摄的票据照片进行文字识别"
+    }
+  ]
+}

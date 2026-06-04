@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "AI智能财务分析助手"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "FinanceMind - AI财务分析师"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "FinanceMind"
+    },
+    {
+      "name": "app_name",
+      "value": "FinanceMind"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "src": [
+    "pages/MainTabPage",
+    "pages/BillPage",
+    "pages/AIPage",
+    "pages/ExportPage",
+    "pages/NotificationPage",
+    "pages/CategoryManagePage",
+    "pages/AboutPage",
+    "pages/OCRPage"
+  ]
+}

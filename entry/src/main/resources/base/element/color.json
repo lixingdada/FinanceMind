@@ -1,0 +1,28 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#F5F6FA"
+    },
+    {
+      "name": "primary",
+      "value": "#FF6B6B"
+    },
+    {
+      "name": "income_green",
+      "value": "#2ED573"
+    },
+    {
+      "name": "bg_gray",
+      "value": "#F5F6FA"
+    },
+    {
+      "name": "text_primary",
+      "value": "#333333"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#999999"
+    }
+  ]
+}
