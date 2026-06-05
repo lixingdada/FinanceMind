@@ -12,6 +12,7 @@ export struct ChartContent {
   @State totalExpense: number = 0;
   @State yearMonth: string = '';
   @StorageLink('billRefreshKey') @Watch('onRefreshKeyChange') billRefreshKey: number = 0;
+  @State lineChartWidth: number = 340;
   private billManager: BillManager = new BillManager(getContext(this));
   private donutSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private donutCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.donutSettings);
@@ -53,6 +54,16 @@ export struct ChartContent {
     const summary = await this.billManager.getMonthSummary(this.yearMonth);
     this.barIncome = summary.income;
     this.barExpense = summary.expense;
+
+    this.updateLineChartWidth();
+  }
+
+  private updateLineChartWidth(): void {
+    const minSpacing = 70;
+    const n = Math.max(2, this.trendData.length);
+    const cw = (n - 1) * minSpacing;
+    const labelOverflow = 10;
+    this.lineChartWidth = Math.max(340, 100 + cw + 16 + labelOverflow);
   }
 
   getBarBalance(): number {
@@ -67,6 +78,7 @@ export struct ChartContent {
         .fontWeight(FontWeight.Bold)
         .fontColor('#333')
         .width('100%')
+        .textAlign(TextAlign.Center)
         .padding({ left: 20, right: 16, top: 24, bottom: 8 })
 
       // Tab buttons
@@ -177,35 +189,40 @@ export struct ChartContent {
   LineChart() {
     Column() {
       Row() {
-        Row().width(12).height(12).borderRadius(6).backgroundColor('#FF6B6B').margin({ right: 4 })
+        Row().width(12).height(12).borderRadius(6).backgroundColor('#E57373').margin({ right: 4 })
         Text('支出').fontSize(12).fontColor('#666').margin({ right: 16 })
         Row().width(12).height(12).borderRadius(6).backgroundColor('#2ED573').margin({ right: 4 })
         Text('收入').fontSize(12).fontColor('#666')
       }
-      .width('100%').padding(16)
+      .width('100%').padding({ left: 16, right: 16, top: 2, bottom: 0 })
 
-      Canvas(this.lineCtx)
-        .width('100%')
-        .height(260)
-        .onReady(() => { this.drawLine(); })
+      Scroll() {
+        Canvas(this.lineCtx)
+          .width(this.lineChartWidth)
+          .height(420)
+          .onReady(() => { this.drawLine(); })
+      }
+      .width('100%')
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
 
       if (this.trendData.length === 0) {
         Text('暂无趋势数据').fontSize(13).fontColor('#CCC').width('100%').textAlign(TextAlign.Center).margin({ top: 40 })
       }
     }
-    .width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 8, bottom: 20 })
+    .width('100%').layoutWeight(1).justifyContent(FlexAlign.Start).padding({ left: 16, right: 16, top: 8, bottom: 8 })
     .borderRadius(16).backgroundColor('#FFF').margin({ left: 16, right: 16, top: 8 })
   }
 
   private drawLine(): void {
     const ctx = this.lineCtx;
-    const w = 340;
-    const h = 260;
-    const pl = 50;
-    const pr = 20;
-    const pt = 20;
-    const pb = 30;
-    const cw = w - pl - pr;
+    const w = this.lineChartWidth;
+    const h = 400;
+    const pl = 100;
+    const pr = 16;
+    const pt = 30;
+    const pb = 52;
+    const cw = (this.trendData.length - 1) * 70;
     const ch = h - pt - pb;
 
     ctx.clearRect(0, 0, w, h);
@@ -219,7 +236,7 @@ export struct ChartContent {
     }
 
     // Grid
-    ctx.strokeStyle = '#F0F0F0';
+    ctx.strokeStyle = '#EEEEEE';
     ctx.lineWidth = 0.5;
     for (let i = 0; i <= 4; i++) {
       const y = pt + (ch / 4) * i;
@@ -227,13 +244,13 @@ export struct ChartContent {
       ctx.moveTo(pl, y);
       ctx.lineTo(w - pr, y);
       ctx.stroke();
-      ctx.fillStyle = '#999';
-      ctx.font = '10px';
-      ctx.fillText('¥' + (maxVal * (1 - i / 4)).toFixed(0), 2, y + 4);
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 40px';
+      ctx.fillText('¥' + (maxVal * (1 - i / 4)).toFixed(0), 10, y+2 );
     }
 
     // Expense line
-    ctx.strokeStyle = '#FF6B6B';
+    ctx.strokeStyle = '#E57373';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     for (let i = 0; i < this.trendData.length; i++) {
@@ -263,11 +280,11 @@ export struct ChartContent {
     ctx.stroke();
 
     // X labels
-    ctx.fillStyle = '#999';
-    ctx.font = '10px';
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 40px';
     for (let i = 0; i < this.trendData.length; i++) {
       const x = pl + (cw / (this.trendData.length - 1)) * i;
-      ctx.fillText(this.trendData[i].month.slice(2), x - 15, h - 4);
+      ctx.fillText(this.trendData[i].month.slice(2), x-15 , h-25);
     }
   }
 
@@ -276,7 +293,7 @@ export struct ChartContent {
     Column() {
       Canvas(this.barCtx)
         .width('100%')
-        .height(300)
+        .height(440)
         .onReady(() => { this.drawBars(); })
 
       Row() {
@@ -286,7 +303,7 @@ export struct ChartContent {
         }.layoutWeight(1)
         Column() {
           Text('支出').fontSize(12).fontColor('#999')
-          Text('¥' + this.barExpense.toFixed(2)).fontSize(18).fontWeight(FontWeight.Bold).fontColor('#FF6B6B')
+          Text('¥' + this.barExpense.toFixed(2)).fontSize(18).fontWeight(FontWeight.Bold).fontColor('#E57373')
         }.layoutWeight(1)
         Column() {
           Text('结余').fontSize(12).fontColor('#999')
@@ -294,29 +311,29 @@ export struct ChartContent {
             .fontColor(this.getBarBalance() >= 0 ? '#333' : '#FF4757')
         }.layoutWeight(1)
       }
-      .width('100%').padding({ left: 16, right: 16 })
+      .width('100%').padding({ left: 16, right: 16, top: 2 })
     }
-    .width('100%').layoutWeight(1).padding({ top: 16 })
+    .width('100%').layoutWeight(1).justifyContent(FlexAlign.Start).padding({ top: 8 })
     .borderRadius(16).backgroundColor('#FFF').margin({ left: 16, right: 16, top: 8 })
   }
 
   private drawBars(): void {
     const ctx = this.barCtx;
     const w = 340;
-    const h = 260;
-    const pl = 60;
-    const pr = 40;
-    const pt = 30;
-    const pb = 40;
+    const h = 420;
+    const pl = 100;
+    const pr = 28;
+    const pt = 38;
+    const pb = 54;
     const cw = w - pl - pr;
     const ch = h - pt - pb;
     const maxVal = Math.max(this.barIncome, this.barExpense, 1);
-    const barW = cw / 4;
+    const barWidth = cw / 5; // narrower bars, more spacing
 
-    ctx.clearRect(0, 0, w, 300);
+    ctx.clearRect(0, 0, w, h);
 
     // Grid
-    ctx.strokeStyle = '#F0F0F0';
+    ctx.strokeStyle = '#EEEEEE';
     ctx.lineWidth = 0.5;
     for (let i = 0; i <= 4; i++) {
       const y = pt + (ch / 4) * i;
@@ -324,33 +341,33 @@ export struct ChartContent {
       ctx.moveTo(pl, y);
       ctx.lineTo(w - pr, y);
       ctx.stroke();
-      ctx.fillStyle = '#999';
-      ctx.font = '10px';
-      ctx.fillText('¥' + (maxVal * (1 - i / 4)).toFixed(0), 2, y + 4);
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 40px';
+      ctx.fillText('¥' + (maxVal * (1 - i / 4)).toFixed(0), 20, y );
     }
 
-    // Income bar
-    const x1 = pl + 20;
+    // Income bar (centered in left half)
+    const x1 = pl + cw / 4 - barWidth / 2;
     const incomeH = (this.barIncome / maxVal) * ch;
     ctx.fillStyle = '#2ED573';
-    ctx.fillRect(x1, pt + ch - incomeH, barW - 10, incomeH);
-    ctx.fillStyle = '#333';
-    ctx.font = '12px';
-    ctx.fillText('¥' + this.barIncome.toFixed(0), x1, pt + ch - incomeH - 6);
+    ctx.fillRect(x1, pt + ch - incomeH, barWidth, incomeH);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 40px';
+    ctx.fillText('¥' + this.barIncome.toFixed(0), x1+2, pt + ch - incomeH - 20);
 
-    // Expense bar
-    const x2 = pl + cw / 2 + 20;
+    // Expense bar (centered in right half)
+    const x2 = pl + cw * 3 / 4 - barWidth / 2;
     const expenseH = (this.barExpense / maxVal) * ch;
-    ctx.fillStyle = '#FF6B6B';
-    ctx.fillRect(x2, pt + ch - expenseH, barW - 10, expenseH);
-    ctx.fillStyle = '#333';
-    ctx.font = '12px';
-    ctx.fillText('¥' + this.barExpense.toFixed(0), x2, pt + ch - expenseH - 6);
+    ctx.fillStyle = '#E57373';
+    ctx.fillRect(x2, pt + ch - expenseH, barWidth, expenseH);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 40px';
+    ctx.fillText('¥' + this.barExpense.toFixed(0), x2+2, pt + ch - expenseH - 20);
 
     // Labels
-    ctx.fillStyle = '#666';
-    ctx.font = '14px';
-    ctx.fillText('收入', x1 + (barW - 10) / 2 - 14, h - 10);
-    ctx.fillText('支出', x2 + (barW - 10) / 2 - 14, h - 10);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 40px';
+    ctx.fillText('收入', x1 + barWidth / 2 -10, h -30);
+    ctx.fillText('支出', x2 + barWidth / 2 -10, h -30);
   }
 }

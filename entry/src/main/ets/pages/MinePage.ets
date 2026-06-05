@@ -1,5 +1,4 @@
 import { BudgetManager } from '../manager/BudgetManager';
-import { EXPENSE_CATEGORIES, CategoryItem } from '../model/Category';
 import { saveApiKey, getStoredApiKey } from '../service/AIService';
 import { preferences } from '@kit.ArkData';
 import { SecurityManager } from '../manager/SecurityManager';
@@ -7,7 +6,6 @@ import { SecurityManager } from '../manager/SecurityManager';
 @Component
 export struct MineContent {
   @State totalBudget: string = '';
-  @State categoryBudgets: Record<string, string> = {};
   @State yearMonth: string = '';
   @State saveMessage: string = '';
   @State apiKey: string = '';
@@ -30,15 +28,6 @@ export struct MineContent {
   async loadBudgets(): Promise<void> {
     const total = await this.budgetManager.getTotalBudget(this.yearMonth);
     this.totalBudget = total > 0 ? total.toString() : '';
-
-    const budgets = await this.budgetManager.getMonthBudgets(this.yearMonth);
-    const record: Record<string, string> = {};
-    for (const b of budgets) {
-      if (b.category !== 'total') {
-        record[b.category] = b.amount.toString();
-      }
-    }
-    this.categoryBudgets = record;
 
     const key = await getStoredApiKey(getContext(this));
     this.apiKey = key;
@@ -63,21 +52,6 @@ export struct MineContent {
     this.showSaveSuccess();
   }
 
-  async saveCategoryBudget(category: string): Promise<void> {
-    const value = this.categoryBudgets[category];
-    if (!value || value === '') return;
-    const amount = parseFloat(value);
-    if (isNaN(amount) || amount <= 0) return;
-
-    await this.budgetManager.setBudget({
-      id: 0,
-      category: category,
-      amount: amount,
-      month: this.yearMonth
-    });
-    this.showSaveSuccess();
-  }
-
   showSaveSuccess(): void {
     this.saveMessage = '保存成功';
     setTimeout(() => { this.saveMessage = ''; }, 1500);
@@ -87,14 +61,6 @@ export struct MineContent {
     Stack() {
       Scroll() {
         Column() {
-          // Title
-          Text('我的')
-            .fontSize(20)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#333')
-            .width('100%')
-            .padding({ left: 20, top: 24, bottom: 12 })
-
           // Total budget card
           Column() {
             Text('月度总预算')
@@ -130,56 +96,6 @@ export struct MineContent {
                 .onClick(() => { this.saveTotalBudget(); })
             }
             .width('100%')
-          }
-          .width('100%')
-          .padding(16)
-          .borderRadius(16)
-          .backgroundColor('#FFF')
-          .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-          .margin({ left: 16, right: 16, bottom: 12 })
-
-          // Category budgets
-          Column() {
-            Text('分类预算')
-              .fontSize(15)
-              .fontWeight(FontWeight.Bold)
-              .fontColor('#333')
-              .width('100%')
-              .margin({ bottom: 12 })
-
-            ForEach(EXPENSE_CATEGORIES, (cat: CategoryItem) => {
-              Row() {
-                Text(cat.icon)
-                  .fontSize(20)
-                  .margin({ right: 10 })
-                Text(cat.name)
-                  .fontSize(14)
-                  .fontColor('#333')
-                  .width(50)
-                TextInput({ placeholder: '不限', text: this.categoryBudgets[cat.name] ?? '' })
-                  .fontSize(14)
-                  .height(36)
-                  .type(InputType.Number)
-                  .backgroundColor('#F8F8F8')
-                  .borderRadius(8)
-                  .layoutWeight(1)
-                  .onChange((value: string) => {
-                    this.categoryBudgets[cat.name] = value;
-                  })
-                Button('设')
-                  .fontSize(12)
-                  .height(30)
-                  .borderRadius(15)
-                  .backgroundColor('#F0F0F0')
-                  .fontColor('#666')
-                  .padding({ left: 12, right: 12 })
-                  .margin({ left: 8 })
-                  .onClick(() => { this.saveCategoryBudget(cat.name); })
-              }
-              .width('100%')
-              .padding({ top: 8, bottom: 8 })
-              .border({ width: { bottom: 0.5 }, color: '#F0F0F0' })
-            })
           }
           .width('100%')
           .padding(16)
@@ -340,15 +256,18 @@ export struct MineContent {
           .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
           .margin({ left: 16, right: 16, bottom: 12 })
 
-          Blank().height(40)
+          Blank().height(20)
         }
         .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Start)
+        .padding({ top: 16, bottom: 20 })
       }
       .width('100%')
       .height('100%')
       .backgroundColor('#F5F6FA')
       .scrollBar(BarState.Off)
-      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
+      //.expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
 
       // Save toast
       if (this.saveMessage) {

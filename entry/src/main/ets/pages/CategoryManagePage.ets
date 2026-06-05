@@ -22,7 +22,7 @@ struct CategoryManagePage {
   @State newCatType: number = 0;
   @State activeTab: number = 0;
   @State saveMessage: string = '';
-  @State expandedParents: Set<string> = new Set(['餐饮']);
+  @State expandedParents: Set<string> = new Set();
   private defaultIcons: string[] = ['🍜', '🚇', '🛍', '🏠', '💊', '📚', '🎮', '💡', '💰', '🔧', '📈', '🧧', '🧾', '🎯', '🎵', '🐱', '✈', '☕', '💻', '📱'];
 
   async aboutToAppear(): Promise<void> {
@@ -107,13 +107,18 @@ struct CategoryManagePage {
         // Header
         Row() {
           Button('返回')
-            .fontSize(14)
-            .backgroundColor('#00000000')
+            .fontSize(13)
+            .height(32)
+            .borderRadius(16)
+            .backgroundColor('#F0F0F0')
             .fontColor('#333')
+            .padding({ left: 12, right: 12 })
             .onClick(() => { router.back(); })
           Text('分类管理')
             .fontSize(18).fontWeight(FontWeight.Bold)
             .layoutWeight(1).textAlign(TextAlign.Center)
+          // 右侧占位，与左侧返回按钮等宽，保证标题在整行居中
+          Row().width(63)
         }
         .width('100%')
         .padding({ left: 16, right: 16, top: 16, bottom: 8 })
@@ -281,6 +286,7 @@ struct CategoryManagePage {
         }
         .width('100%')
         .layoutWeight(1)
+        .align(Alignment.Top)
         .scrollBar(BarState.Off)
 
         // Add button

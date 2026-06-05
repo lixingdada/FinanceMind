@@ -71,14 +71,14 @@ export struct IndexPage {
       Scroll() {
         Column() {
           // Header - month title only
-          Row() {
-            Text(this.getChineseMonth(this.yearMonth))
-              .fontSize(18)
-              .fontWeight(FontWeight.Bold)
-              .fontColor('#333')
-          }
-          .width('100%')
-          .padding({ left: 20, right: 20, top: 24, bottom: 12 })
+          // Row() {
+          //   Text(this.getChineseMonth(this.yearMonth))
+          //     .fontSize(18)
+          //     .fontWeight(FontWeight.Bold)
+          //     .fontColor('#333')
+          // }
+          // .width('100%')
+          // .padding({ left: 20, right: 20, top: 24, bottom: 12 })
 
           // Balance card
           Column() {
@@ -178,6 +178,9 @@ export struct IndexPage {
           Blank().height(16)
         }
         .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Start)
+        .padding({ top: 16, bottom: 20 })
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off)

@@ -1,7 +1,12 @@
 import { router } from '@kit.ArkUI';
+import { preferences } from '@kit.ArkData';
+import { common } from '@kit.AbilityKit';
 import { BillManager } from '../manager/BillManager';
 import { BudgetManager } from '../manager/BudgetManager';
 import { chatWithAI } from '../service/AIService';
+
+const PREF_NAME = 'FinanceMindSettings';
+const AI_CHAT_KEY = 'ai_chat_messages';
 
 interface ChatMessage {
   role: 'user' | 'ai';
@@ -21,13 +26,44 @@ struct AIPage {
   private budgetManager: BudgetManager = new BudgetManager(getContext(this));
   private scroller: Scroller = new Scroller();
 
-  aboutToAppear(): void {
+  async aboutToAppear(): Promise<void> {
     const now = new Date();
     this.yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    this.initChat();
+    await this.buildSystemPrompt();
+    const loaded = await this.loadMessages();
+    if (!loaded) {
+      await this.initChat();
+    }
   }
 
-  async initChat(): Promise<void> {
+  async loadMessages(): Promise<boolean> {
+    try {
+      const pref = await preferences.getPreferences(getContext(this) as common.UIAbilityContext, PREF_NAME);
+      const saved = pref.getSync(AI_CHAT_KEY, '') as string;
+      if (saved) {
+        const parsed = JSON.parse(saved) as ChatMessage[];
+        if (parsed.length > 0) {
+          this.messages = parsed;
+          return true;
+        }
+      }
+    } catch (_e) {
+      // Load failed, will re-init
+    }
+    return false;
+  }
+
+  async saveMessages(): Promise<void> {
+    try {
+      const pref = await preferences.getPreferences(getContext(this) as common.UIAbilityContext, PREF_NAME);
+      await pref.put(AI_CHAT_KEY, JSON.stringify(this.messages));
+      await pref.flush();
+    } catch (_e) {
+      // Silently fail
+    }
+  }
+
+  async buildSystemPrompt(): Promise<void> {
     const summary = await this.billManager.getMonthSummary(this.yearMonth);
     const monthExpense = summary.expense;
     const budgetTotal = await this.budgetManager.getTotalBudget(this.yearMonth);
@@ -60,9 +96,16 @@ struct AIPage {
 3. 语气友好，像朋友聊天
 4. 如果用户问"我还能花多少"，要给出剩余预算和日均建议
 5. 如果发现异常消费（如某分类占比过高），主动提醒`;
+  }
+
+  async initChat(): Promise<void> {
+    const summary = await this.billManager.getMonthSummary(this.yearMonth);
+    const monthExpense = summary.expense;
+    const budgetTotal = await this.budgetManager.getTotalBudget(this.yearMonth);
 
     const greeting = this.buildGreeting(summary.income, monthExpense, budgetTotal);
     this.messages = [{ role: 'ai', content: greeting, time: this.nowTime() }];
+    this.saveMessages();
   }
 
   buildGreeting(income: number, expense: number, budget: number): string {
@@ -86,6 +129,7 @@ struct AIPage {
     const reply = await chatWithAI(getContext(this), text, this.systemPrompt);
     this.messages.push({ role: 'ai', content: reply, time: this.nowTime() });
     this.isLoading = false;
+    this.saveMessages();
     this.scroller.scrollEdge(Edge.Bottom);
   }
 
@@ -99,16 +143,20 @@ struct AIPage {
       // Header
       Row() {
         Button('返回')
-          .fontSize(14)
-          .backgroundColor('#00000000')
+          .fontSize(13)
+          .height(32)
+          .borderRadius(16)
+          .backgroundColor('#F0F0F0')
           .fontColor('#333')
+          .padding({ left: 12, right: 12 })
           .onClick(() => { router.back(); })
-
         Text('AI 财务助手')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
+        // 右侧占位，与左侧返回按钮等宽，保证标题在整行居中
+        Row().width(63)
       }
       .width('100%')
       .padding({ left: 16, right: 16, top: 16, bottom: 8 })
@@ -185,6 +233,7 @@ struct AIPage {
       }
       .width('100%')
       .layoutWeight(1)
+      .align(Alignment.Top)
       .scrollBar(BarState.Off)
       .onAreaChange(() => {
         this.scroller.scrollEdge(Edge.Bottom);
