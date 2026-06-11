@@ -149,11 +149,4 @@ export function getCategoryColor(name: string, isExpense: boolean): string {
   return '#7BED9F';
 }
 
-export function getParentCategoryName(subName: string): string {
-  for (const cat of EXPENSE_CATEGORIES_TREE) {
-    for (const sub of cat.children) {
-      if (sub.name === subName) return cat.name;
-    }
-  }
-  return subName;
-}
+

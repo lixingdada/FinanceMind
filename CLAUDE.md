@@ -25,7 +25,7 @@ This is a DevEco Studio project. The build system is hvigor (HarmonyOS's native 
   2. **统计 (Charts)** — `ChartContent` component: donut chart (category breakdown), line chart (monthly trend), bar chart (income vs expense) — all Canvas 2D drawn
   3. **记账 (Add Bill)** — Opens `AddBillSheet` custom dialog on tap; also shows quick-category grid
   4. **我的 (Mine)** — `MineContent` component: budget settings, API key config, navigation to sub-pages
-- Sub-pages navigate via `router.pushUrl()`: `BillPage`, `AIPage`, `ExportPage`, `NotificationPage`, `CategoryManagePage`, `AboutPage`, `OCRPage`.
+- Sub-pages navigate via `router.pushUrl()`: `BillPage`, `AIPage`, `ExportPage`, `NotificationPage`, `AboutPage`.
 
 ### Cross-component communication
 
@@ -40,7 +40,6 @@ Each domain has a manager class that wraps relational database operations. Every
 |---|---|---|
 | `BillManager` | `manager/BillManager.ets` | CRUD for bills, month summaries, category expense aggregation, month-to-month trends |
 | `BudgetManager` | `manager/BudgetManager.ets` | Budget CRUD (category-level + total), uses `category='total'` convention for overall budget |
-| `CategoryManager` | `manager/CategoryManager.ets` | Category CRUD (parent/child hierarchy), seeded with preset categories |
 | `SecurityManager` | `manager/SecurityManager.ets` | AES-256-GCM encryption for sensitive data, biometric authentication (face/fingerprint) |
 
 All managers obtain the database via `getStore(context)` from `database/DatabaseHelper.ets`, which returns a singleton `relationalStore.RdbStore`.
@@ -77,6 +76,10 @@ API keys are stored via `@kit.ArkData` preferences (key: `deepseek_api_key`).
 - `model/Budget.ets` — `Budget` interface
 - `model/Category.ets` — `CategoryItem`, `DBCategory`, `ExpenseCategoryNode`, `SubCategory` interfaces + preset category trees (`EXPENSE_CATEGORIES_TREE`, `INCOME_CATEGORIES`) + helper functions (`getCategoryIcon`, `getCategoryColor`, `getParentCategoryName`)
 
+### Design tokens
+
+- `common/Theme.ets` — Global design tokens imported by all pages and components: colors (primary, background, text, income, danger, etc.), spacing constants, border radius, font sizes, shadow styles, and list/icon dimensions. Ensures visual consistency across the app.
+
 ### Reusable components
 
 - `components/BudgetProgress.ets` — `@Component` with `@Prop` used/percent/total/label/showDetail; shows a colored progress bar (green/yellow/red based on ratio)
@@ -84,7 +87,7 @@ API keys are stored via `@kit.ArkData` preferences (key: `deepseek_api_key`).
 
 ### Page list (from `main_pages.json`)
 
-`MainTabPage`, `BillPage`, `AIPage`, `ExportPage`, `NotificationPage`, `CategoryManagePage`, `AboutPage`, `OCRPage`
+`MainTabPage`, `BillPage`, `AIPage`, `ExportPage`, `NotificationPage`, `AboutPage`
 
 ### Key ArkUI patterns used
 

@@ -2,6 +2,13 @@ import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { notificationManager } from '@kit.NotificationKit';
+import {
+  COLOR_PRIMARY, COLOR_BG, COLOR_CARD_BG, COLOR_TEXT_DARK, COLOR_TEXT_SECONDARY,
+  COLOR_TEXT_BODY, COLOR_TEXT_MUTED, COLOR_DIVIDER, COLOR_TOAST_BG,
+  SPACING_PAGE_HORIZONTAL, SPACING_CARD_PADDING, RADIUS_CARD, RADIUS_BUTTON,
+  RADIUS_TAG, RADIUS_SMALL_BTN, SHADOW_CARD,
+  FONT_TITLE, FONT_BODY, FONT_SUBTITLE, FONT_LABEL
+} from '../common/Theme';
 
 const PREF_NAME = 'FinanceMindSettings';
 
@@ -60,30 +67,30 @@ struct NotificationPage {
           // Header
           Row() {
             Button('返回')
-              .fontSize(13)
+              .fontSize(FONT_SUBTITLE)
               .height(32)
-              .borderRadius(16)
-              .backgroundColor('#F0F0F0')
-              .fontColor('#333')
+              .borderRadius(RADIUS_SMALL_BTN)
+              .backgroundColor(COLOR_DIVIDER)
+              .fontColor(COLOR_TEXT_DARK)
               .padding({ left: 12, right: 12 })
               .onClick(() => { router.back(); })
             Text('通知设置')
-              .fontSize(18).fontWeight(FontWeight.Bold)
+              .fontSize(FONT_TITLE).fontWeight(FontWeight.Bold)
               .layoutWeight(1).textAlign(TextAlign.Center)
             // 右侧占位，与左侧返回按钮等宽，保证标题在整行居中
             Row().width(63)
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+          .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: SPACING_CARD_PADDING, bottom: 8 })
 
           // Budget alert toggle
           Column() {
             Row() {
               Column() {
                 Text('预算进度提醒')
-                  .fontSize(15).fontColor('#333')
+                  .fontSize(FONT_BODY).fontColor(COLOR_TEXT_DARK)
                 Text('预算使用达到阈值时推送通知')
-                  .fontSize(11).fontColor('#999').margin({ top: 2 })
+                  .fontSize(FONT_LABEL).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 2 })
               }
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
@@ -94,19 +101,19 @@ struct NotificationPage {
             .padding({ top: 4, bottom: 4 })
 
             if (this.budgetAlertOn) {
-              Divider().height(0.5).color('#F0F0F0').margin({ top: 8, bottom: 8 })
+              Divider().height(0.5).color(COLOR_DIVIDER).margin({ top: 8, bottom: 8 })
 
               Text('提醒阈值：' + this.threshold + '%')
-                .fontSize(14).fontColor('#333')
+                .fontSize(FONT_BODY).fontColor(COLOR_TEXT_DARK)
                 .width('100%')
                 .margin({ bottom: 8 })
 
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(this.thresholdOptions, (value: number) => {
                   Button(value + '%')
-                    .fontSize(13).height(32).borderRadius(16)
-                    .backgroundColor(this.threshold === value ? '#FF6B6B' : '#F0F0F0')
-                    .fontColor(this.threshold === value ? '#FFF' : '#666')
+                    .fontSize(FONT_SUBTITLE).height(32).borderRadius(RADIUS_TAG)
+                    .backgroundColor(this.threshold === value ? COLOR_PRIMARY : COLOR_DIVIDER)
+                    .fontColor(this.threshold === value ? '#FFF' : COLOR_TEXT_BODY)
                     .padding({ left: 14, right: 14 })
                     .margin({ right: 6, bottom: 6 })
                     .onClick(() => { this.threshold = value; })
@@ -115,24 +122,24 @@ struct NotificationPage {
               .width('100%')
 
               Text('当月度支出达到预算的 ' + this.threshold + '% 时发送通知')
-                .fontSize(11).fontColor('#BBB').margin({ top: 6 })
+                .fontSize(FONT_LABEL).fontColor(COLOR_TEXT_MUTED).margin({ top: 6 })
             }
           }
           .width('100%')
-          .padding(16)
-          .borderRadius(16)
-          .backgroundColor('#FFF')
-          .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-          .margin({ left: 16, right: 16, top: 12, bottom: 12 })
+          .padding(SPACING_CARD_PADDING)
+          .borderRadius(RADIUS_CARD)
+          .backgroundColor(COLOR_CARD_BG)
+          .shadow(SHADOW_CARD)
+          .margin({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 12, bottom: 12 })
 
           // Overspend alert toggle
           Column() {
             Row() {
               Column() {
                 Text('超支提醒')
-                  .fontSize(15).fontColor('#333')
+                  .fontSize(FONT_BODY).fontColor(COLOR_TEXT_DARK)
                 Text('当月支出超过预算时立即推送通知')
-                  .fontSize(11).fontColor('#999').margin({ top: 2 })
+                  .fontSize(FONT_LABEL).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 2 })
               }
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
@@ -142,34 +149,34 @@ struct NotificationPage {
             .width('100%')
           }
           .width('100%')
-          .padding(16)
-          .borderRadius(16)
-          .backgroundColor('#FFF')
-          .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-          .margin({ left: 16, right: 16, bottom: 12 })
+          .padding(SPACING_CARD_PADDING)
+          .borderRadius(RADIUS_CARD)
+          .backgroundColor(COLOR_CARD_BG)
+          .shadow(SHADOW_CARD)
+          .margin({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, bottom: 12 })
 
           // Notification info
           Column() {
             Text('ℹ️ 关于通知权限')
-              .fontSize(14).fontWeight(FontWeight.Bold).fontColor('#333')
+              .fontSize(FONT_BODY).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_DARK)
               .margin({ bottom: 6 })
             Text('首次开启通知时会请求系统通知权限。请在系统设置中允许 FinanceMind 发送通知，以便及时收到预算提醒。')
-              .fontSize(12).fontColor('#999').lineHeight(18)
+              .fontSize(FONT_LABEL).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18)
           }
           .width('100%')
-          .padding(16)
-          .borderRadius(16)
-          .backgroundColor('#FFF')
-          .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-          .margin({ left: 16, right: 16, bottom: 24 })
+          .padding(SPACING_CARD_PADDING)
+          .borderRadius(RADIUS_CARD)
+          .backgroundColor(COLOR_CARD_BG)
+          .shadow(SHADOW_CARD)
+          .margin({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, bottom: 24 })
 
           // Save button
           Button('保存设置')
-            .fontSize(16)
+            .fontSize(FONT_BODY)
             .width('90%')
             .height(48)
-            .borderRadius(24)
-            .backgroundColor('#FF6B6B')
+            .borderRadius(RADIUS_BUTTON)
+            .backgroundColor(COLOR_PRIMARY)
             .fontColor('#FFF')
             .onClick(() => { this.saveSettings(); })
 
@@ -179,7 +186,7 @@ struct NotificationPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#F5F6FA')
+      .backgroundColor(COLOR_BG)
       .scrollBar(BarState.Off)
       .align(Alignment.Top)
 
@@ -188,11 +195,11 @@ struct NotificationPage {
         Column() {
           Blank()
           Text(this.saveMessage)
-            .fontSize(14)
+            .fontSize(FONT_BODY)
             .fontColor('#FFF')
             .padding({ left: 20, right: 20, top: 10, bottom: 10 })
-            .borderRadius(20)
-            .backgroundColor('#40000000')
+            .borderRadius(RADIUS_TAG)
+            .backgroundColor(COLOR_TOAST_BG)
             .margin({ bottom: 80 })
         }
         .width('100%')

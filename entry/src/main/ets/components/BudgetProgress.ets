@@ -1,3 +1,5 @@
+import { COLOR_PRIMARY, COLOR_DANGER, COLOR_TEXT_DARK, COLOR_TEXT_SECONDARY, COLOR_DIVIDER, FONT_BODY, FONT_SUBTITLE, FONT_LABEL } from '../common/Theme';
+
 @Component
 export struct BudgetProgress {
   @Prop used: number = 0;
@@ -12,9 +14,15 @@ export struct BudgetProgress {
 
   private getColor(): string {
     const pct = this.getPercent();
-    if (pct >= 1) return '#FF4757';
-    if (pct >= 0.8) return '#FFA502';
-    return '#2ED573';
+    if (pct >= 1) return COLOR_DANGER;
+    return COLOR_PRIMARY;
+  }
+
+  private getStatusText(): string {
+    const pct = this.getPercent();
+    if (pct >= 1) return '已超支';
+    if (pct >= 0.8) return '请注意';
+    return '预算充足';
   }
 
   build() {
@@ -22,49 +30,54 @@ export struct BudgetProgress {
       if (this.showDetail) {
         Row() {
           Text(this.label)
-            .fontSize(13)
-            .fontColor('#666')
+            .fontSize(FONT_BODY)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_TEXT_DARK)
           Blank()
-          Text(`${this.used.toFixed(0)} / ${this.total.toFixed(0)}`)
-            .fontSize(13)
-            .fontColor('#999')
+          Text(`${this.used.toFixed(0)} / ${this.total > 0 ? this.total.toFixed(0) : '--'}`)
+            .fontSize(FONT_SUBTITLE)
+            .fontColor(COLOR_TEXT_SECONDARY)
         }
         .width('100%')
-        .margin({ bottom: 8 })
+        .margin({ bottom: 10 })
       }
 
-      Stack({ alignContent: Alignment.Start }) {
-        // Background track
-        Row()
-          .width('100%')
-          .height(8)
-          .borderRadius(4)
-          .backgroundColor('#F0F0F0')
+      // 胶囊形进度条
+      Row() {
+        Stack({ alignContent: Alignment.Start }) {
+          // 背景轨道
+          Row()
+            .width('100%')
+            .height('100%')
+            .borderRadius(10)
+            .backgroundColor(COLOR_DIVIDER)
 
-        // Progress fill
-        Row()
-          .width(`${Math.min(this.getPercent() * 100, 100)}%`)
-          .height(8)
-          .borderRadius(4)
-          .backgroundColor(this.getColor())
-          .animation({ duration: 600, curve: Curve.EaseOut })
+          // 进度填充
+          Row()
+            .width(`${Math.min(this.getPercent() * 100, 100)}%`)
+            .height('100%')
+            .borderRadius(10)
+            .backgroundColor(this.getColor())
+            .animation({ duration: 600, curve: Curve.EaseOut })
+        }
+        .width('100%')
+        .height(14)
       }
       .width('100%')
 
       if (this.showDetail) {
         Row() {
           Text(`${(this.getPercent() * 100).toFixed(0)}%`)
-            .fontSize(20)
+            .fontSize(22)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.getColor())
           Blank()
-          Text(this.getPercent() >= 1 ? '已超支' :
-            this.getPercent() >= 0.8 ? '请注意' : '预算充足')
-            .fontSize(12)
+          Text(this.getStatusText())
+            .fontSize(FONT_LABEL)
             .fontColor(this.getColor())
         }
         .width('100%')
-        .margin({ top: 8 })
+        .margin({ top: 10 })
       }
     }
     .width('100%')

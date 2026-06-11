@@ -3,6 +3,12 @@ import { BillManager } from '../manager/BillManager';
 import { Bill, BillType } from '../model/Bill';
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
+import {
+  COLOR_PRIMARY, COLOR_BG, COLOR_CARD_BG, COLOR_TEXT_DARK, COLOR_TEXT_SECONDARY,
+  COLOR_TEXT_BODY, COLOR_TEXT_PLACEHOLDER, COLOR_DIVIDER, SPACING_PAGE_HORIZONTAL,
+  SPACING_CARD_PADDING, RADIUS_CARD, RADIUS_BUTTON, RADIUS_SMALL_BTN, SHADOW_CARD,
+  FONT_TITLE, FONT_BODY, FONT_SUBTITLE, FONT_LABEL
+} from '../common/Theme';
 
 @Entry
 @Component
@@ -66,15 +72,28 @@ struct ExportPage {
 
     try {
       const context = getContext(this) as common.UIAbilityContext;
-      const filesDir = context.filesDir;
       const fileName = `FinanceMind_export_${yearMonth}.csv`;
-      const filePath = filesDir + '/' + fileName;
 
-      const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
-      fileIo.writeSync(file.fd, csv);
-      fileIo.closeSync(file);
+      // Try public Downloads directory first (visible in File Manager)
+      const downloadPath = `/storage/Users/currentUser/Download/${fileName}`;
+      let actualPath = '';
 
-      this.exportResult = `导出成功！\n\n文件：${fileName}\n条数：${bills.length} 条\n路径：${filesDir}`;
+      try {
+        const file = fileIo.openSync(downloadPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
+        fileIo.writeSync(file.fd, csv);
+        fileIo.closeSync(file);
+        actualPath = downloadPath;
+      } catch (_accessError) {
+        // Fallback to app sandbox
+        const filesDir = context.filesDir;
+        const filePath = filesDir + '/' + fileName;
+        const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
+        fileIo.writeSync(file.fd, csv);
+        fileIo.closeSync(file);
+        actualPath = filePath;
+      }
+
+      this.exportResult = `导出成功！\n\n文件：${fileName}\n条数：${bills.length} 条\n位置：${actualPath}`;
     } catch (e) {
       this.exportResult = '导出失败：' + (e instanceof Error ? e.message : '未知错误');
     }
@@ -87,78 +106,78 @@ struct ExportPage {
       // Header
       Row() {
         Button('返回')
-          .fontSize(13)
+          .fontSize(FONT_SUBTITLE)
           .height(32)
-          .borderRadius(16)
-          .backgroundColor('#F0F0F0')
-          .fontColor('#333')
+          .borderRadius(RADIUS_SMALL_BTN)
+          .backgroundColor(COLOR_DIVIDER)
+          .fontColor(COLOR_TEXT_DARK)
           .padding({ left: 12, right: 12 })
           .onClick(() => { router.back(); })
         Text('数据导出')
-          .fontSize(18).fontWeight(FontWeight.Bold)
+          .fontSize(FONT_TITLE).fontWeight(FontWeight.Bold)
           .layoutWeight(1).textAlign(TextAlign.Center)
         // 右侧占位，与左侧返回按钮等宽，保证标题在整行居中
         Row().width(63)
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: SPACING_CARD_PADDING, bottom: 8 })
 
       // Export options
       Column() {
         Text('选择导出范围')
-          .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#333')
+          .fontSize(FONT_BODY).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_DARK)
           .width('100%').margin({ bottom: 12 })
 
         Row() {
           Button('本月账单')
-            .fontSize(14).height(36).layoutWeight(1).borderRadius(18)
-            .backgroundColor(this.exportMode === 0 ? '#FF6B6B' : '#F0F0F0')
-            .fontColor(this.exportMode === 0 ? '#FFF' : '#666')
+            .fontSize(FONT_BODY).height(36).layoutWeight(1).borderRadius(RADIUS_BUTTON)
+            .backgroundColor(this.exportMode === 0 ? COLOR_PRIMARY : COLOR_DIVIDER)
+            .fontColor(this.exportMode === 0 ? '#FFF' : COLOR_TEXT_BODY)
             .onClick(() => { this.exportMode = 0; })
           Button('近3个月')
-            .fontSize(14).height(36).layoutWeight(1).borderRadius(18)
-            .backgroundColor(this.exportMode === 2 ? '#FF6B6B' : '#F0F0F0')
-            .fontColor(this.exportMode === 2 ? '#FFF' : '#666')
+            .fontSize(FONT_BODY).height(36).layoutWeight(1).borderRadius(RADIUS_BUTTON)
+            .backgroundColor(this.exportMode === 2 ? COLOR_PRIMARY : COLOR_DIVIDER)
+            .fontColor(this.exportMode === 2 ? '#FFF' : COLOR_TEXT_BODY)
             .margin({ left: 8 })
             .onClick(() => { this.exportMode = 2; })
           Button('全部')
-            .fontSize(14).height(36).layoutWeight(1).borderRadius(18)
-            .backgroundColor(this.exportMode === 1 ? '#FF6B6B' : '#F0F0F0')
-            .fontColor(this.exportMode === 1 ? '#FFF' : '#666')
+            .fontSize(FONT_BODY).height(36).layoutWeight(1).borderRadius(RADIUS_BUTTON)
+            .backgroundColor(this.exportMode === 1 ? COLOR_PRIMARY : COLOR_DIVIDER)
+            .fontColor(this.exportMode === 1 ? '#FFF' : COLOR_TEXT_BODY)
             .margin({ left: 8 })
             .onClick(() => { this.exportMode = 1; })
         }
         .width('100%')
       }
       .width('100%')
-      .padding(16)
-      .borderRadius(16)
-      .backgroundColor('#FFF')
-      .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-      .margin({ left: 16, right: 16, top: 12, bottom: 16 })
+      .padding(SPACING_CARD_PADDING)
+      .borderRadius(RADIUS_CARD)
+      .backgroundColor(COLOR_CARD_BG)
+      .shadow(SHADOW_CARD)
+      .margin({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 12, bottom: SPACING_CARD_PADDING })
 
       // Info card
       Column() {
         Text('📋 CSV 格式说明')
-          .fontSize(14).fontWeight(FontWeight.Bold).fontColor('#333')
+          .fontSize(FONT_BODY).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_DARK)
           .margin({ bottom: 8 })
         Text('导出文件包含以下列：\nID、类型（收入/支出）、金额、分类、备注、日期、创建时间\n\n编码：UTF-8，可用 Excel / WPS / Numbers 打开')
-          .fontSize(12).fontColor('#999').lineHeight(20)
+          .fontSize(FONT_LABEL).fontColor(COLOR_TEXT_SECONDARY).lineHeight(20)
       }
       .width('100%')
-      .padding(16)
-      .borderRadius(16)
-      .backgroundColor('#FFF')
-      .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-      .margin({ left: 16, right: 16, bottom: 16 })
+      .padding(SPACING_CARD_PADDING)
+      .borderRadius(RADIUS_CARD)
+      .backgroundColor(COLOR_CARD_BG)
+      .shadow(SHADOW_CARD)
+      .margin({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, bottom: SPACING_CARD_PADDING })
 
       // Export button
       Button(this.isExporting ? '导出中...' : '开始导出')
-        .fontSize(16)
+        .fontSize(FONT_BODY)
         .width('90%')
         .height(48)
-        .borderRadius(24)
-        .backgroundColor(this.isExporting ? '#CCC' : '#FF6B6B')
+        .borderRadius(RADIUS_BUTTON)
+        .backgroundColor(this.isExporting ? COLOR_TEXT_PLACEHOLDER : COLOR_PRIMARY)
         .fontColor('#FFF')
         .onClick(() => { if (!this.isExporting) { this.doExport(); } })
 
@@ -166,11 +185,11 @@ struct ExportPage {
       if (this.resultVisible) {
         Column() {
           Text(this.exportResult)
-            .fontSize(13)
-            .fontColor('#333')
-            .padding(16)
-            .borderRadius(12)
-            .backgroundColor('#F0F0F0')
+            .fontSize(FONT_SUBTITLE)
+            .fontColor(COLOR_TEXT_DARK)
+            .padding(SPACING_CARD_PADDING)
+            .borderRadius(RADIUS_CARD)
+            .backgroundColor(COLOR_DIVIDER)
             .width('90%')
             .textAlign(TextAlign.Center)
         }
@@ -181,6 +200,6 @@ struct ExportPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F6FA')
+    .backgroundColor(COLOR_BG)
   }
 }

@@ -1,9 +1,14 @@
-import { EXPENSE_CATEGORIES_TREE, ExpenseCategoryNode, SubCategory, INCOME_CATEGORIES, CategoryItem, getParentCategoryName } from '../model/Category';
+import { EXPENSE_CATEGORIES_TREE, ExpenseCategoryNode, SubCategory, INCOME_CATEGORIES, CategoryItem } from '../model/Category';
 import { Bill, BillType } from '../model/Bill';
 import { BillManager } from '../manager/BillManager';
-import { parseAccountingText, suggestCategory, ParsedBillResult, CategorySuggestion } from '../service/AIService';
-import { router } from '@kit.ArkUI';
+import { suggestCategory, CategorySuggestion } from '../service/AIService';
 import { preferences } from '@kit.ArkData';
+import {
+  COLOR_PRIMARY, COLOR_CARD_BG, COLOR_TEXT_DARK, COLOR_TEXT_SECONDARY, COLOR_TEXT_BODY,
+  COLOR_DIVIDER, COLOR_FILTER_BG, COLOR_INCOME, COLOR_INPUT_BG, COLOR_DRAG_HANDLE,
+  SPACING_PAGE_HORIZONTAL, SPACING_CARD_PADDING, RADIUS_CARD, RADIUS_TAG, RADIUS_BUTTON,
+  FONT_BODY, FONT_SUBTITLE, FONT_LABEL
+} from '../common/Theme';
 
 interface CorrectionRecord {
   input: string;
@@ -24,12 +29,6 @@ export struct AddBillSheet {
   @State subCategories: SubCategory[] = [];
   @State expenseParentNames: string[] = [];
   @State incomeCategoryNames: string[] = [];
-  // NLP state
-  @State nlpText: string = '';
-  @State nlpLoading: boolean = false;
-  @State nlpResultMessage: string = '';
-  @State showNLP: boolean = true;
-  // AI category suggestion state
   @State aiSuggestedCategory: string = '';
   @State showAISuggestion: boolean = false;
   private suggestionTimer: number | null = null;
@@ -41,62 +40,6 @@ export struct AddBillSheet {
     this.updateSubCategories();
     const now = new Date();
     this.date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  }
-
-  async onNLPSubmit(): Promise<void> {
-    const text: string = this.nlpText.trim();
-    if (!text || this.nlpLoading) {
-      return;
-    }
-
-    this.nlpLoading = true;
-    this.nlpResultMessage = '';
-
-    const result: ParsedBillResult | null = await parseAccountingText(getContext(this), text);
-    this.nlpLoading = false;
-
-    if (result === null || result.amount <= 0) {
-      this.nlpResultMessage = '未能识别，请手动填写';
-      setTimeout(() => { this.nlpResultMessage = ''; }, 2500);
-      return;
-    }
-
-    const parsed: ParsedBillResult = result;
-    this.amount = parsed.amount.toString();
-    this.remark = parsed.remark || '';
-    this.date = parsed.date || this.date;
-    this.billType = parsed.billType;
-
-    if (parsed.billType === BillType.EXPENSE) {
-      const parentName: string = getParentCategoryName(parsed.category);
-      const foundParent: ExpenseCategoryNode | undefined = EXPENSE_CATEGORIES_TREE.find((c: ExpenseCategoryNode) => c.name === parentName);
-      if (foundParent !== undefined) {
-        const parent: ExpenseCategoryNode = foundParent;
-        this.selectedParentCategory = parentName;
-        this.subCategories = parent.children;
-        const foundSub: SubCategory | undefined = parent.children.find((s: SubCategory) => s.name === parsed.category);
-        if (foundSub !== undefined) {
-          this.selectedSubCategory = foundSub.name;
-        } else {
-          this.selectedSubCategory = parent.children[0].name || parsed.category;
-        }
-      } else {
-        this.selectedParentCategory = '其他';
-        this.selectedSubCategory = '其他支出';
-        const otherParent: ExpenseCategoryNode | undefined = EXPENSE_CATEGORIES_TREE.find((c: ExpenseCategoryNode) => c.name === '其他');
-        this.subCategories = otherParent !== undefined ? otherParent.children : [];
-      }
-    } else {
-      this.updateSubCategories();
-      const foundIncome: CategoryItem | undefined = INCOME_CATEGORIES.find((c: CategoryItem) => c.name === parsed.category);
-      if (foundIncome !== undefined) {
-        this.selectedParentCategory = foundIncome.name;
-      }
-    }
-
-    this.nlpResultMessage = 'AI 识别成功，请确认后保存';
-    this.showNLP = false;
-    setTimeout(() => { this.nlpResultMessage = ''; }, 3000);
   }
 
   updateSubCategories(): void {
@@ -142,7 +85,6 @@ export struct AddBillSheet {
     }
   }
 
-  // Debounced AI category suggestion on remark change
   triggerAISuggestion(): void {
     if (this.suggestionTimer !== null) {
       clearTimeout(this.suggestionTimer);
@@ -164,12 +106,10 @@ export struct AddBillSheet {
     }, 800);
   }
 
-  // Record user correction for learning
   async recordCorrection(): Promise<void> {
     if (!this.aiSuggestedCategory || !this.showAISuggestion) return;
     const userCategory = this.getSelectedCategory();
     if (userCategory === this.aiSuggestedCategory) return;
-    // Store correction in preferences for future prompts
     try {
       const pref = await preferences.getPreferences(getContext(this), 'FinanceMindSettings');
       const existingStr: string = pref.getSync('ai_corrections_log', '[]') as string;
@@ -180,12 +120,11 @@ export struct AddBillSheet {
         user: userCategory
       };
       corrections.push(record);
-      // Keep last 50 corrections
       const trimmed = corrections.slice(-50);
       await pref.put('ai_corrections_log', JSON.stringify(trimmed));
       await pref.flush();
     } catch (_e) {
-      // Silently fail - corrections are non-critical
+      // Silently fail
     }
   }
 
@@ -251,211 +190,172 @@ export struct AddBillSheet {
 
   build() {
     Column() {
-      // Type tabs + close button
+      // 顶部拖拽条
+      Row()
+        .width(36)
+        .height(4)
+        .borderRadius(2)
+        .backgroundColor(COLOR_DRAG_HANDLE)
+        .margin({ top: 8, bottom: 8 })
+
+      // 支出/收入 胶囊形Tab
       Row() {
         Row() {
           Button('支出')
-            .fontSize(14)
-            .height(32)
-            .borderRadius(16)
-            .backgroundColor(this.billType === BillType.EXPENSE ? '#FF6B6B' : '#F0F0F0')
-            .fontColor(this.billType === BillType.EXPENSE ? '#FFF' : '#666')
+            .fontSize(FONT_BODY)
+            .height(34)
+            .padding({ left: 28, right: 28 })
+            .borderRadius(RADIUS_TAG)
+            .backgroundColor(this.billType === BillType.EXPENSE ? COLOR_PRIMARY : COLOR_FILTER_BG)
+            .fontColor(this.billType === BillType.EXPENSE ? '#FFF' : COLOR_TEXT_SECONDARY)
             .onClick(() => this.onTypeChange(BillType.EXPENSE))
           Button('收入')
-            .fontSize(14)
-            .height(32)
-            .borderRadius(16)
-            .backgroundColor(this.billType === BillType.INCOME ? '#2ED573' : '#F0F0F0')
-            .fontColor(this.billType === BillType.INCOME ? '#FFF' : '#666')
-            .margin({ left: 12 })
+            .fontSize(FONT_BODY)
+            .height(34)
+            .padding({ left: 28, right: 28 })
+            .borderRadius(RADIUS_TAG)
+            .backgroundColor(this.billType === BillType.INCOME ? COLOR_INCOME : COLOR_FILTER_BG)
+            .fontColor(this.billType === BillType.INCOME ? '#FFF' : COLOR_TEXT_SECONDARY)
+            .margin({ left: 8 })
             .onClick(() => this.onTypeChange(BillType.INCOME))
         }
+        .padding(4)
+        .borderRadius(RADIUS_TAG)
+        .backgroundColor(COLOR_FILTER_BG)
+
+        Blank()
 
         Button() {
           Text('×')
-            .fontSize(22)
+            .fontSize(24)
             .fontWeight(FontWeight.Lighter)
-            .fontColor('#999')
+            .fontColor(COLOR_TEXT_SECONDARY)
         }
         .backgroundColor(Color.Transparent)
-        .width(32)
-        .height(32)
+        .width(36)
+        .height(36)
         .onClick(() => { this.controller.close(); })
       }
       .width('100%')
-      .justifyContent(FlexAlign.SpaceBetween)
-      .alignItems(VerticalAlign.Center)
-      .padding({ left: 16, right: 16, top: 12, bottom: 8 })
+      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 4, bottom: 12 })
 
-      // NLP natural language input section
-      if (this.showNLP) {
-        Row() {
-          TextInput({ placeholder: '试试说：今天午饭花了35元', text: this.nlpText })
-            .fontSize(13)
-            .height(40)
-            .backgroundColor('#F8F8F8')
-            .borderRadius(20)
-            .layoutWeight(1)
-            .onChange((value: string) => { this.nlpText = value; })
-            .onSubmit(() => { this.onNLPSubmit(); })
-          if (this.nlpLoading) {
-            LoadingProgress()
-              .width(24).height(24)
-              .margin({ left: 8 })
-          } else if (this.nlpText.trim().length > 0) {
-            Button('识别')
-              .fontSize(13)
-              .height(36)
-              .borderRadius(18)
-              .backgroundColor('#FF6B6B')
-              .fontColor('#FFF')
-              .padding({ left: 14, right: 14 })
-              .margin({ left: 8 })
-              .onClick(() => { this.onNLPSubmit(); })
-          }
-          Button('📷')
-            .fontSize(18)
-            .height(36)
-            .borderRadius(18)
-            .backgroundColor('#F0F0F0')
-            .fontColor('#666')
-            .padding({ left: 10, right: 10 })
-            .margin({ left: 4 })
-            .onClick(() => {
-              this.controller.close();
-              router.pushUrl({ url: 'pages/OCRPage' });
-            })
-        }
-        .width('100%')
-        .padding({ left: 4, right: 4, top: 4, bottom: 4 })
-      }
-
-      // NLP result message
-      if (this.nlpResultMessage) {
-        Text(this.nlpResultMessage)
-          .fontSize(12)
-          .fontColor(this.nlpResultMessage.includes('成功') ? '#2ED573' : '#FF6B6B')
-          .width('100%')
-          .textAlign(TextAlign.Center)
-          .padding({ top: 2, bottom: 2 })
-      }
-
-      if (this.billType === BillType.EXPENSE) {
-        // Expense: two-level category selection
-        // Level 1: Parent categories (scrollable row)
-        Scroll() {
-          Row() {
-            ForEach(this.expenseParentNames, (name: string) => {
-              Button(name)
-                .fontSize(12)
-                .height(30)
-                .borderRadius(15)
-                .backgroundColor(this.selectedParentCategory === name ? '#FF6B6B' : '#F0F0F0')
-                .fontColor(this.selectedParentCategory === name ? '#FFF' : '#666')
-                .padding({ left: 12, right: 12 })
-                .margin({ right: 8 })
-                .onClick(() => { this.onExpenseParentSelected(name); })
-            })
-          }
-          .padding({ left: 16, right: 16 })
-        }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-        .width('100%')
-        .height(42)
-
-        // AI suggestion indicator
-        if (this.showAISuggestion && this.billType === BillType.EXPENSE) {
-          Text('AI 推荐: ' + this.aiSuggestedCategory)
-            .fontSize(12)
-            .fontColor('#FF6B6B')
-            .width('100%')
-            .padding({ left: 16, top: 2, bottom: 2 })
-        }
-
-        // Level 2: Sub-categories (grid)
-        if (this.subCategories.length > 0) {
-          Grid() {
-            ForEach(this.subCategories, (sub: SubCategory) => {
-              GridItem() {
-                Column() {
-                  Text(sub.icon)
-                    .fontSize(24)
-                    .padding({ bottom: 4 })
-                  Text(sub.name)
-                    .fontSize(11)
-                    .fontWeight(this.selectedSubCategory === sub.name ? FontWeight.Bold : FontWeight.Normal)
-                    .fontColor(this.selectedSubCategory === sub.name ? '#FFF' : '#999')
-                }
-                .width(68)
-                .padding(8)
-                .borderRadius(10)
-                .backgroundColor(this.selectedSubCategory === sub.name ? '#FF6B6B' : '#F5F5F5')
-                .shadow(this.selectedSubCategory === sub.name ? {
-                  radius: 8,
-                  color: '#30FF6B6B',
-                  offsetY: 2
-                } : undefined)
-                .scale(this.selectedSubCategory === sub.name ? { x: 1.05, y: 1.05 } : { x: 1, y: 1 })
-                .animation({ duration: 200, curve: Curve.EaseOut })
-                .onClick(() => { this.selectedSubCategory = sub.name; })
-              }
-            })
-          }
-          .columnsTemplate('1fr 1fr 1fr 1fr')
-          .rowsGap(6)
-          .columnsGap(6)
-          .padding({ left: 16, right: 16, top: 8, bottom: 4 })
-          .height(80)
-        }
-      } else {
-        // Income: flat category grid
-        Grid() {
-          ForEach(INCOME_CATEGORIES, (item: CategoryItem) => {
-            GridItem() {
-              Column() {
-                Text(item.icon)
-                  .fontSize(28)
-                  .padding({ bottom: 4 })
-                Text(item.name)
-                  .fontSize(12)
-                  .fontWeight(this.selectedParentCategory === item.name ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(this.selectedParentCategory === item.name ? '#FFF' : '#999')
-              }
-              .width(68)
-              .padding(8)
-              .borderRadius(10)
-              .backgroundColor(this.selectedParentCategory === item.name ? item.color : '#F5F5F5')
-              .shadow(this.selectedParentCategory === item.name ? {
-                radius: 8,
-                color: item.color + '60',
-                offsetY: 2
-              } : undefined)
-              .scale(this.selectedParentCategory === item.name ? { x: 1.05, y: 1.05 } : { x: 1, y: 1 })
-              .animation({ duration: 200, curve: Curve.EaseOut })
-              .onClick(() => { this.selectedParentCategory = item.name; })
+      // 中间分类区域 — 可滚动
+      Scroll() {
+        Column() {
+          if (this.billType === BillType.EXPENSE) {
+            // 支出：父分类横向滚动
+            Row() {
+              ForEach(this.expenseParentNames, (name: string) => {
+                Button(name)
+                  .fontSize(FONT_SUBTITLE)
+                  .height(32)
+                  .borderRadius(RADIUS_TAG)
+                  .backgroundColor(this.selectedParentCategory === name ? COLOR_PRIMARY : COLOR_FILTER_BG)
+                  .fontColor(this.selectedParentCategory === name ? '#FFF' : COLOR_TEXT_SECONDARY)
+                  .padding({ left: SPACING_CARD_PADDING, right: SPACING_CARD_PADDING })
+                  .margin({ right: 8 })
+                  .onClick(() => { this.onExpenseParentSelected(name); })
+              })
             }
-          })
-        }
-        .columnsTemplate('1fr 1fr 1fr 1fr')
-        .rowsGap(8)
-        .columnsGap(8)
-        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-        .height(100)
-      }
+            .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL })
+            .width('100%')
 
-      // Amount display & remark
+            // AI建议
+            if (this.showAISuggestion) {
+              Row() {
+                Text('💡 AI推荐: ' + this.aiSuggestedCategory)
+                  .fontSize(FONT_LABEL)
+                  .fontColor(COLOR_PRIMARY)
+                  .padding({ left: 4 })
+              }
+              .width('100%')
+              .padding({ left: SPACING_PAGE_HORIZONTAL, top: 6, bottom: 4 })
+            }
+
+            // 子分类宫格
+            if (this.subCategories.length > 0) {
+              Grid() {
+                ForEach(this.subCategories, (sub: SubCategory) => {
+                  GridItem() {
+                    Column() {
+                      Column() {
+                        Text(sub.icon)
+                          .fontSize(28)
+                      }
+                      .width(64)
+                      .height(64)
+                      .borderRadius(RADIUS_CARD)
+                      .backgroundColor(this.selectedSubCategory === sub.name ? COLOR_PRIMARY : COLOR_FILTER_BG)
+                      .justifyContent(FlexAlign.Center)
+
+                      Text(sub.name)
+                        .fontSize(FONT_LABEL)
+                        .fontWeight(this.selectedSubCategory === sub.name ? FontWeight.Medium : FontWeight.Normal)
+                        .fontColor(this.selectedSubCategory === sub.name ? COLOR_PRIMARY : COLOR_TEXT_BODY)
+                        .margin({ top: 6 })
+                    }
+                    .onClick(() => { this.selectedSubCategory = sub.name; })
+                  }
+                })
+              }
+              .columnsTemplate('1fr 1fr 1fr 1fr')
+              .rowsGap(12)
+              .columnsGap(4)
+              .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 8, bottom: 8 })
+            }
+          } else {
+            // 收入：宫格
+            Grid() {
+              ForEach(INCOME_CATEGORIES, (item: CategoryItem) => {
+                GridItem() {
+                  Column() {
+                    Column() {
+                      Text(item.icon)
+                        .fontSize(28)
+                    }
+                    .width(64)
+                    .height(64)
+                    .borderRadius(RADIUS_CARD)
+                    .backgroundColor(this.selectedParentCategory === item.name ? COLOR_INCOME : COLOR_FILTER_BG)
+                    .justifyContent(FlexAlign.Center)
+
+                    Text(item.name)
+                      .fontSize(FONT_LABEL)
+                      .fontWeight(this.selectedParentCategory === item.name ? FontWeight.Medium : FontWeight.Normal)
+                      .fontColor(this.selectedParentCategory === item.name ? COLOR_INCOME : COLOR_TEXT_BODY)
+                      .margin({ top: 6 })
+                      .maxLines(1)
+                  }
+                  .onClick(() => { this.selectedParentCategory = item.name; })
+                }
+              })
+            }
+            .columnsTemplate('1fr 1fr 1fr 1fr')
+            .rowsGap(12)
+            .columnsGap(4)
+            .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 8, bottom: 8 })
+          }
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+
+      // 金额显示 + 备注（始终可见）
       Row() {
         Text(this.amount || '0.00')
-          .fontSize(28)
+          .fontSize(36)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.billType === BillType.EXPENSE ? '#FF4D4F' : '#2ED573')
-          .layoutWeight(1)
+          .fontColor(this.billType === BillType.EXPENSE ? COLOR_PRIMARY : COLOR_INCOME)
+          .margin({ right: 12 })
         TextInput({ placeholder: '点击输入备注...', text: this.remark })
-          .fontSize(13)
-          .height(36)
-          .backgroundColor('#00000000')
-          .textAlign(TextAlign.End)
+          .fontSize(FONT_BODY)
+          .height(44)
+          .backgroundColor(COLOR_CARD_BG)
+          .border({ width: 0.5, color: COLOR_DIVIDER })
+          .borderRadius(RADIUS_BUTTON)
+          .padding({ left: 16, right: 16 })
           .layoutWeight(1)
           .onChange((value: string) => {
             this.remark = value;
@@ -463,86 +363,87 @@ export struct AddBillSheet {
           })
       }
       .width('100%')
-      .padding(12)
-      .borderRadius(12)
-      .backgroundColor('#F5F5F5')
-      .margin({ left: 20, right: 20, top: 8, bottom: 8 })
+      .alignItems(VerticalAlign.Center)
+      .padding(SPACING_CARD_PADDING)
+      .borderRadius(RADIUS_CARD)
+      .backgroundColor(COLOR_INPUT_BG)
+      .margin({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 8, bottom: 4 })
 
-      // Numeric keypad
+      // 数字键盘（始终可见）
       Column() {
         this.KeyRow(['7', '8', '9', '⌫'])
         this.KeyRow(['4', '5', '6', '.'])
         this.KeyRow(['1', '2', '3', '完成'])
         Row() {
           Button('0')
-            .layoutWeight(3)
-            .height(48)
-            .margin(3)
-            .fontSize(20)
-            .backgroundColor('#FFF')
-            .fontColor('#333')
-            .border({ width: 0.5, color: '#E8E8E8' })
+            .layoutWeight(2)
+            .height(56)
+            .fontSize(22)
+            .backgroundColor(COLOR_CARD_BG)
+            .fontColor(COLOR_TEXT_DARK)
+            .margin(1)
             .borderRadius(8)
             .onClick(() => this.onKeyPress('0'))
           Button('')
             .layoutWeight(1)
-            .height(48)
-            .margin(3)
+            .height(56)
+            .margin(1)
             .backgroundColor('#00000000')
             .enabled(false)
         }
         .width('100%')
       }
       .width('100%')
-      .padding(12)
+      .padding({ left: 12, right: 12, top: 4, bottom: 12 })
     }
     .width('100%')
-    .padding({ bottom: 16 })
-    .backgroundColor('#FFF')
-    .borderRadius({ topLeft: 20, topRight: 20 })
+    .constraintSize({ maxHeight: '70%' })
+    .borderRadius({ topLeft: 24, topRight: 24 })
+    .backgroundColor(COLOR_CARD_BG)
   }
 
   @Builder
   KeyRow(keys: string[]) {
     Row() {
       ForEach(keys, (key: string) => {
-        this.KeyButton(key, 1)
+        this.KeyButton(key)
       })
     }
     .width('100%')
   }
 
   @Builder
-  KeyButton(key: string, flex: number) {
+  KeyButton(key: string) {
     if (key === '⌫') {
       Button() {
-        Text('⌫').fontSize(20).fontColor('#333')
+        Text('⌫').fontSize(20).fontColor(COLOR_TEXT_BODY)
       }
-      .layoutWeight(flex)
-      .height(48)
-      .margin(3)
-      .backgroundColor('#F0F0F0')
+      .layoutWeight(1)
+      .height(56)
+      .margin(1)
+      .backgroundColor(COLOR_FILTER_BG)
       .borderRadius(8)
       .onClick(() => this.onKeyPress(key))
     } else if (key === '完成') {
       Button('完成')
-        .layoutWeight(flex)
-        .height(48)
-        .margin(3)
+        .layoutWeight(1)
+        .height(56)
+        .margin(1)
         .fontSize(16)
-        .backgroundColor(this.amount ? '#FF6B6B' : '#E0E0E0')
+        .fontWeight(FontWeight.Bold)
+        .backgroundColor(this.amount ? COLOR_PRIMARY : COLOR_DRAG_HANDLE)
         .fontColor('#FFF')
         .borderRadius(8)
         .onClick(() => this.onKeyPress(key))
     } else {
       Button(key)
-        .layoutWeight(flex)
-        .height(48)
-        .margin(3)
-        .fontSize(20)
-        .backgroundColor('#FFF')
-        .fontColor('#333')
-        .border({ width: 0.5, color: '#E8E8E8' })
+        .layoutWeight(1)
+        .height(56)
+        .margin(1)
+        .fontSize(22)
+        .backgroundColor(COLOR_CARD_BG)
+        .fontColor(COLOR_TEXT_DARK)
+        .border({ width: 0.5, color: COLOR_DIVIDER })
         .borderRadius(8)
         .onClick(() => this.onKeyPress(key))
     }

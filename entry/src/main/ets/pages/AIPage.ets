@@ -4,6 +4,12 @@ import { common } from '@kit.AbilityKit';
 import { BillManager } from '../manager/BillManager';
 import { BudgetManager } from '../manager/BudgetManager';
 import { chatWithAI } from '../service/AIService';
+import {
+  COLOR_PRIMARY, COLOR_BG, COLOR_AI_BG, COLOR_CARD_BG, COLOR_TEXT_DARK,
+  COLOR_TEXT_MUTED, COLOR_DIVIDER, COLOR_FILTER_BG, COLOR_TOAST_BG,
+  SPACING_PAGE_HORIZONTAL, RADIUS_SMALL_BTN, RADIUS_TAG, RADIUS_BUTTON,
+  FONT_TITLE, FONT_BODY, FONT_SUBTITLE, FONT_LABEL
+} from '../common/Theme';
 
 const PREF_NAME = 'FinanceMindSettings';
 const AI_CHAT_KEY = 'ai_chat_messages';
@@ -13,6 +19,21 @@ interface ChatMessage {
   content: string;
   time: string;
 }
+
+interface MarginTop {
+  top: number;
+}
+
+interface BubbleRadius {
+  topLeft: number;
+  topRight: number;
+  bottomLeft: number;
+  bottomRight: number;
+}
+
+// 预定义气泡圆角
+const AI_BUBBLE_RADIUS: BubbleRadius = { topLeft: 4, topRight: 16, bottomLeft: 16, bottomRight: 16 };
+const USER_BUBBLE_RADIUS: BubbleRadius = { topLeft: 16, topRight: 16, bottomLeft: 16, bottomRight: 4 };
 
 @Entry
 @Component
@@ -34,6 +55,22 @@ struct AIPage {
     if (!loaded) {
       await this.initChat();
     }
+    // 多次尝试跳到底部（无动画），覆盖不同渲染时机
+    setTimeout(() => {
+      this.scroller.scrollTo({ xOffset: 0, yOffset: 99999, animation: { duration: 0 } });
+    }, 100);
+    setTimeout(() => {
+      this.scroller.scrollTo({ xOffset: 0, yOffset: 99999, animation: { duration: 0 } });
+    }, 300);
+    setTimeout(() => {
+      this.scroller.scrollTo({ xOffset: 0, yOffset: 99999, animation: { duration: 0 } });
+    }, 600);
+  }
+
+  scrollToEnd(delay: number = 150): void {
+    setTimeout(() => {
+      this.scroller.scrollEdge(Edge.Bottom);
+    }, delay);
   }
 
   async loadMessages(): Promise<boolean> {
@@ -125,12 +162,13 @@ struct AIPage {
     this.messages.push({ role: 'user', content: text, time: this.nowTime() });
     this.inputText = '';
     this.isLoading = true;
+    this.scrollToEnd(150);
 
     const reply = await chatWithAI(getContext(this), text, this.systemPrompt);
     this.messages.push({ role: 'ai', content: reply, time: this.nowTime() });
     this.isLoading = false;
     this.saveMessages();
-    this.scroller.scrollEdge(Edge.Bottom);
+    this.scrollToEnd(200);
   }
 
   nowTime(): string {
@@ -138,156 +176,217 @@ struct AIPage {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
+  // 判断是否需要显示时间戳（连续同角色消息只显示第一条的时间）
+  shouldShowTime(index: number): boolean {
+    if (index === 0) return true;
+    const prev = this.messages[index - 1];
+    const curr = this.messages[index];
+    // 同角色间隔超过30秒或角色不同时显示时间
+    if (prev.role !== curr.role) return true;
+    return false;
+  }
+
+  // 判断气泡是否需要特殊圆角（同角色连续消息时的衔接）
+  getBubbleMargin(index: number): MarginTop {
+    if (index === 0) {
+      return { top: 0 } as MarginTop;
+    }
+    const prev = this.messages[index - 1];
+    const curr = this.messages[index];
+    if (prev.role !== curr.role) {
+      return { top: 16 } as MarginTop;
+    }
+    return { top: 4 } as MarginTop;
+  }
+
   build() {
     Column() {
       // Header
       Row() {
         Button('返回')
-          .fontSize(13)
+          .fontSize(FONT_SUBTITLE)
           .height(32)
-          .borderRadius(16)
-          .backgroundColor('#F0F0F0')
-          .fontColor('#333')
+          .borderRadius(RADIUS_SMALL_BTN)
+          .backgroundColor(COLOR_DIVIDER)
+          .fontColor(COLOR_TEXT_DARK)
           .padding({ left: 12, right: 12 })
           .onClick(() => { router.back(); })
         Text('AI 财务助手')
-          .fontSize(18)
+          .fontSize(FONT_TITLE)
           .fontWeight(FontWeight.Bold)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
-        // 右侧占位，与左侧返回按钮等宽，保证标题在整行居中
         Row().width(63)
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: SPACING_PAGE_HORIZONTAL, bottom: 8 })
+      .backgroundColor(COLOR_CARD_BG)
 
       // Chat messages
       Scroll(this.scroller) {
         Column() {
-          ForEach(this.messages, (msg: ChatMessage) => {
-            if (msg.role === 'ai') {
-              Row() {
-                Text('🤖')
-                  .fontSize(24)
-                  .margin({ right: 8 })
-                Column() {
-                  Text(msg.content)
-                    .fontSize(14)
-                    .fontColor('#333')
-                    .padding(12)
-                    .borderRadius(12)
-                    .backgroundColor('#FFF')
-                    .constraintSize({ maxWidth: '80%' })
-                  Text(msg.time)
-                    .fontSize(10)
-                    .fontColor('#CCC')
-                    .margin({ top: 4, left: 4 })
-                }
-                .alignItems(HorizontalAlign.Start)
-                Blank()
+          ForEach(this.messages, (msg: ChatMessage, index: number) => {
+            Column() {
+              // 时间戳居中显示
+              if (this.shouldShowTime(index)) {
+                Text(msg.time)
+                  .fontSize(FONT_LABEL)
+                  .fontColor(COLOR_TEXT_MUTED)
+                  .width('100%')
+                  .textAlign(TextAlign.Center)
+                  .padding({ top: 4, bottom: 4 })
               }
-              .width('100%')
-              .padding({ top: 8, bottom: 8 })
-            } else {
-              Row() {
-                Blank()
-                Column() {
-                  Text(msg.content)
-                    .fontSize(14)
-                    .fontColor('#FFF')
-                    .padding(12)
-                    .borderRadius(12)
-                    .backgroundColor('#FF6B6B')
-                    .constraintSize({ maxWidth: '80%' })
-                  Text(msg.time)
-                    .fontSize(10)
-                    .fontColor('#CCC')
-                    .margin({ top: 4, right: 4 })
+
+              if (msg.role === 'ai') {
+                // AI消息 - 左对齐，左侧机器人头像
+                Row() {
+                  // 机器人圆形头像
+                  Text('🤖')
+                    .fontSize(20)
+                    .width(40)
+                    .height(40)
+                    .borderRadius(20)
+                    .backgroundColor(COLOR_PRIMARY)
+                    .textAlign(TextAlign.Center)
+                    .margin({ right: 10 })
+                    .alignSelf(ItemAlign.Start)
+
+                  Column() {
+                    Text(msg.content)
+                      .fontSize(FONT_BODY)
+                      .fontColor(COLOR_TEXT_DARK)
+                      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 12, bottom: 12 })
+                      .borderRadius(AI_BUBBLE_RADIUS)
+                      .backgroundColor(COLOR_CARD_BG)
+                      .constraintSize({ maxWidth: '70%' })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+
+                  Blank()
                 }
-                .alignItems(HorizontalAlign.End)
+                .width('100%')
+              } else {
+                // 用户消息 - 右对齐，无头像
+                Row() {
+                  Blank()
+
+                  Column() {
+                    Text(msg.content)
+                      .fontSize(FONT_BODY)
+                      .fontColor('#FFF')
+                      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 12, bottom: 12 })
+                      .borderRadius(USER_BUBBLE_RADIUS)
+                      .backgroundColor(COLOR_PRIMARY)
+                      .constraintSize({ maxWidth: '70%' })
+                  }
+                  .alignItems(HorizontalAlign.End)
+                }
+                .width('100%')
               }
-              .width('100%')
-              .padding({ top: 8, bottom: 8 })
             }
+            .width('100%')
+            .margin(this.getBubbleMargin(index))
           })
 
+          // Loading indicator
           if (this.isLoading) {
             Row() {
               Text('🤖')
-                .fontSize(24)
-                .margin({ right: 8 })
-              Text('思考中...')
-                .fontSize(13)
-                .fontColor('#999')
-                .padding(12)
-                .borderRadius(12)
-                .backgroundColor('#F0F0F0')
+                .fontSize(20)
+                .width(40)
+                .height(40)
+                .borderRadius(20)
+                .backgroundColor(COLOR_PRIMARY)
+                .textAlign(TextAlign.Center)
+                .margin({ right: 10 })
+
+              Row() {
+                Text('●').fontSize(8).fontColor(COLOR_TEXT_MUTED)
+                Text('●').fontSize(8).fontColor('#DDD').margin({ left: 4 })
+                Text('●').fontSize(8).fontColor('#EEE').margin({ left: 4 })
+              }
+              .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 14, bottom: 14 })
+              .borderRadius(AI_BUBBLE_RADIUS)
+              .backgroundColor(COLOR_CARD_BG)
+
               Blank()
             }
             .width('100%')
-            .padding({ top: 8, bottom: 8 })
+            .margin({ top: 16 })
           }
+
+          Blank().height(8)
         }
         .width('100%')
-        .padding({ left: 16, right: 16 })
+        .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 8 })
       }
       .width('100%')
       .layoutWeight(1)
-      .align(Alignment.Top)
       .scrollBar(BarState.Off)
-      .onAreaChange(() => {
-        this.scroller.scrollEdge(Edge.Bottom);
-      })
+      .edgeEffect(EdgeEffect.None)
 
-      // Quick questions
+      // Quick reply tags - 胶囊形边框样式
       Row() {
         Button('我还能花多少')
-          .fontSize(11).height(28).borderRadius(14)
-          .backgroundColor('#F0F0F0').fontColor('#666')
-          .padding({ left: 10, right: 10 })
+          .fontSize(FONT_LABEL).height(32).borderRadius(RADIUS_TAG)
+          .backgroundColor(COLOR_CARD_BG)
+          .fontColor(COLOR_PRIMARY)
+          .border({ width: 1, color: COLOR_PRIMARY })
+          .padding({ left: 14, right: 14 })
           .onClick(() => { this.inputText = '我还能花多少'; this.sendMessage(); })
         Button('省钱建议')
-          .fontSize(11).height(28).borderRadius(14)
-          .backgroundColor('#F0F0F0').fontColor('#666')
-          .padding({ left: 10, right: 10 })
-          .margin({ left: 6 })
+          .fontSize(FONT_LABEL).height(32).borderRadius(RADIUS_TAG)
+          .backgroundColor(COLOR_CARD_BG)
+          .fontColor(COLOR_PRIMARY)
+          .border({ width: 1, color: COLOR_PRIMARY })
+          .padding({ left: 14, right: 14 })
+          .margin({ left: 8 })
           .onClick(() => { this.inputText = '给我一些省钱建议'; this.sendMessage(); })
         Button('分析支出')
-          .fontSize(11).height(28).borderRadius(14)
-          .backgroundColor('#F0F0F0').fontColor('#666')
-          .padding({ left: 10, right: 10 })
-          .margin({ left: 6 })
+          .fontSize(FONT_LABEL).height(32).borderRadius(RADIUS_TAG)
+          .backgroundColor(COLOR_CARD_BG)
+          .fontColor(COLOR_PRIMARY)
+          .border({ width: 1, color: COLOR_PRIMARY })
+          .padding({ left: 14, right: 14 })
+          .margin({ left: 8 })
           .onClick(() => { this.inputText = '帮我分析本月的消费结构'; this.sendMessage(); })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 8, bottom: 4 })
+      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 10, bottom: 6 })
 
-      // Input area
-      Row() {
-        TextInput({ placeholder: '输入问题...', text: this.inputText })
-          .fontSize(14)
-          .height(40)
-          .backgroundColor('#F5F5F5')
-          .borderRadius(20)
-          .layoutWeight(1)
-          .onChange((value: string) => { this.inputText = value; })
-          .onSubmit(() => { this.sendMessage(); })
+      // Input area - 白色背景，顶部分割线
+      Column() {
+        Divider().height(0.5).color(COLOR_DIVIDER).margin({ bottom: 10 })
 
-        Button('发送')
-          .fontSize(14)
-          .height(40)
-          .padding({ left: 16, right: 16 })
-          .borderRadius(20)
-          .backgroundColor('#FF6B6B')
-          .fontColor('#FFF')
-          .margin({ left: 8 })
-          .onClick(() => { this.sendMessage(); })
+        Row() {
+          TextInput({ placeholder: '输入问题...', text: this.inputText })
+            .fontSize(FONT_BODY)
+            .height(44)
+            .backgroundColor(COLOR_FILTER_BG)
+            .borderRadius(RADIUS_BUTTON)
+            .padding({ left: 20, right: 20 })
+            .layoutWeight(1)
+            .onChange((value: string) => { this.inputText = value; })
+            .onSubmit(() => { this.sendMessage(); })
+
+          Button('发送')
+            .fontSize(FONT_BODY)
+            .height(44)
+            .padding({ left: 18, right: 18 })
+            .borderRadius(RADIUS_BUTTON)
+            .backgroundColor(COLOR_PRIMARY)
+            .fontColor('#FFF')
+            .margin({ left: 10 })
+            .onClick(() => { this.sendMessage(); })
+        }
+        .width('100%')
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 8, bottom: 12 })
+      .padding({ left: SPACING_PAGE_HORIZONTAL, right: SPACING_PAGE_HORIZONTAL, top: 0, bottom: 12 })
+      .backgroundColor(COLOR_CARD_BG)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F6FA')
+    .backgroundColor(COLOR_AI_BG)
   }
 }
