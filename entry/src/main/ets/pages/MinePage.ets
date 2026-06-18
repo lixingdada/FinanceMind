@@ -61,6 +61,7 @@ export struct MineContent {
       return;
     }
     await this.budgetManager.setTotalBudget(this.yearMonth, amount);
+    AppStorage.set<number>('billRefreshKey', Date.now());
     this.showSaveSuccess();
   }
 

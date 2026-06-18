@@ -1,6 +1,6 @@
 # FinanceMind 项目结构说明
 
-> FinanceMind 是一个基于 HarmonyOS（鸿蒙）的个人财务助手应用，支持手动记账、语音记账、AI 自然语言记账、OCR 小票识别、预算管理、可视化图表和 AI 对话分析。后端使用 DeepSeek API。
+> FinanceMind 是一个基于 HarmonyOS（鸿蒙）的个人财务助手应用，支持手动记账、AI 自然语言记账、预算管理、可视化图表和 AI 对话分析。AI 对话使用智谱 GLM-4-Flash（免费），分类推荐使用 DeepSeek API。
 
 ---
 
@@ -31,7 +31,7 @@
 | `Index.ets` | **首页**。展示账户余额汇总、预算进度条、最近账单列表、AI 每日提示卡片 |
 | `ChartPage.ets` | **统计图表页**。包含：环形图（分类支出占比）、折线图（月度收支趋势，支持水平滚动）、柱状图（收支对比）。使用 Canvas 2D 绘制 |
 | `BillPage.ets` | **账单明细页**。按月份筛选，展示账单列表，支持删除 |
-| `AIPage.ets` | **AI 对话助手页**。与 DeepSeek 对话获取财务建议，支持快捷提问，聊天记录自动保存 |
+| `AIPage.ets` | **AI 对话助手页**。通过智谱 GLM-4-Flash 获取 AI 财务分析建议，支持快捷提问，聊天记录自动保存 |
 | `MinePage.ets` | **我的页面**。预算设置、API Key 配置、导航入口汇总 |
 | `ExportPage.ets` | **数据导出页**。将账单导出为 CSV 文件（可选本月/近3月/全部） |
 | `NotificationPage.ets` | **通知设置页**。开启/关闭预算进度提醒和超支提醒，设置提醒阈值 |
@@ -76,7 +76,7 @@ Manager 层，封装数据库操作，每个 Manager 构造函数接受 `common.
 
 | 文件 | 说明 |
 |------|------|
-| `DatabaseHelper.ets` | **数据库帮助类**。创建/获取 `relationalStore.RdbStore` 单例，建表（bill、budget、categories、ai_corrections 四张表），首次启动时插入 36 个支出分类 + 6 个收入分类的预设数据 |
+| `DatabaseHelper.ets` | **数据库帮助类**。创建/获取 `relationalStore.RdbStore` 单例，建表（bill、budget、categories、ai_corrections 四张表），插入 36 个支出分类 + 6 个收入分类预设数据；bill 表为空时自动插入 4 个月演示数据（含预算） |
 
 ---
 
@@ -96,7 +96,7 @@ TypeScript 接口定义和常量。
 
 | 文件 | 说明 |
 |------|------|
-| `AIService.ets` | **AI 服务**。封装 DeepSeek API 调用：通用聊天（`chatWithAI`）、自然语言记账解析（`parseAccountingText`，提取金额/分类/日期/备注/收支类型）、AI 分类推荐（`suggestCategory`，输入备注时自动推荐分类）、OCR 文字解析（`parseOCRText`，识别小票原始文字转结构化数据）、API Key 存取（`saveApiKey`/`getStoredApiKey`，基于 Preferences） |
+| `AIService.ets` | **AI 服务**。双 API 架构：智谱 GLM-4-Flash 负责通用聊天（`chatWithAI`→`chatWithGlm`），DeepSeek 负责 AI 分类推荐（`suggestCategory`，输入备注时自动推荐分类）；API Key 存取（`saveApiKey`/`getStoredApiKey`，基于 Preferences，key: `glm_api_key`） |
 | `NotificationService.ets` | **通知服务**。应用进入前台或添加账单后检查预算状态：超支通知（月支出 > 总预算）、阈值通知（支出达预算百分比时提醒），同类型通知每天最多发一次防止骚扰 |
 
 ---
@@ -129,7 +129,7 @@ TypeScript 接口定义和常量。
 通过 `AppStorage` 实现页面间数据刷新：
 
 - `@StorageLink('billRefreshKey')`：子组件监听 `billRefreshKey` 的时间戳变化
-- `AppStorage.set<number>('billRefreshKey', Date.now())`：新增/删除账单后发布，触发首页和图表页自动刷新
+- `AppStorage.set<number>('billRefreshKey', Date.now())`：新增/删除账单或修改预算后发布，触发首页和图表页自动刷新
 
 ---
 
@@ -138,12 +138,12 @@ TypeScript 接口定义和常量。
 ```
 用户操作 → Page (UI) → Manager (业务逻辑) → DatabaseHelper (数据库单例) → SQLite
                 ↕
-         AIService (DeepSeek API)
+         AIService (智谱 GLM / DeepSeek)
                 ↕
     NotificationService (系统通知)
 ```
 
 - 账单数据：`AddBillSheet` → `BillManager` → `DatabaseHelper` → SQLite
-- AI 辅助：`AIPage` / `AddBillSheet` → `AIService` → DeepSeek API
+- AI 辅助：`AIPage` / `AddBillSheet` → `AIService` → 智谱 GLM / DeepSeek API
 - 图表展示：`ChartPage` → `BillManager.getMonthTrends()` → Canvas 2D 绘制
 - 通知提醒：`NotificationService` → `BillManager` / `BudgetManager` → 系统通知

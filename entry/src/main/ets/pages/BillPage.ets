@@ -174,14 +174,14 @@ struct BillPage {
       // Date filter tabs - 胶囊形整体
       Row() {
         Row() {
-          Button('按日')
+          Button('本日')
             .fontSize(FONT_LABEL).height(30)
             .padding({ left: 14, right: 14 })
             .borderRadius(RADIUS_TAG)
             .backgroundColor(this.filterMode === 0 ? COLOR_PRIMARY : COLOR_FILTER_BG)
             .fontColor(this.filterMode === 0 ? '#FFF' : COLOR_TEXT_SECONDARY)
             .onClick(() => { this.filterMode = 0; this.applyFilter(); })
-          Button('按周')
+          Button('本周')
             .fontSize(FONT_LABEL).height(30)
             .padding({ left: 14, right: 14 })
             .borderRadius(RADIUS_TAG)
@@ -189,7 +189,7 @@ struct BillPage {
             .fontColor(this.filterMode === 1 ? '#FFF' : COLOR_TEXT_SECONDARY)
             .margin({ left: 4 })
             .onClick(() => { this.filterMode = 1; this.applyFilter(); })
-          Button('按月')
+          Button('本月')
             .fontSize(FONT_LABEL).height(30)
             .padding({ left: 14, right: 14 })
             .borderRadius(RADIUS_TAG)
@@ -339,6 +339,8 @@ struct BillPage {
             Blank().height(12)
           }
           .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Start)
         }
         .width('100%')
         .layoutWeight(1)

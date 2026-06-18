@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-FinanceMind is a HarmonyOS personal finance assistant app (bundleName: `com.example.financemind`). It supports manual/voice/AI-powered natural-language bill entry, OCR receipt parsing, budget tracking with notifications, category-based charts, and an AI chat assistant — all backed by the DeepSeek API. The app targets HarmonyOS API 6.1.1 (Stage model, ArkUI).
+FinanceMind is a HarmonyOS personal finance assistant app (bundleName: `com.example.financemind`). It supports manual/AI-powered natural-language bill entry, budget tracking with notifications, category-based charts, and an AI chat assistant. The app targets HarmonyOS API 6.1.1 (Stage model, ArkUI).
 
 ## Build & development
 
@@ -30,7 +30,7 @@ This is a DevEco Studio project. The build system is hvigor (HarmonyOS's native 
 ### Cross-component communication
 
 Pages that need to refresh data use a shared signal via `AppStorage`:
-- `@StorageLink('billRefreshKey')` in child components reacts to a timestamp published with `AppStorage.set<number>('billRefreshKey', Date.now())` after a bill is added/deleted.
+- `@StorageLink('billRefreshKey')` in child components reacts to a timestamp published with `AppStorage.set<number>('billRefreshKey', Date.now())` after a bill is added/deleted or budget is updated.
 
 ### Data layer (Manager pattern)
 
@@ -51,17 +51,14 @@ SQLite database `FinanceMind.db` with 4 tables (auto-created + seeded in `Databa
 - **budget**: id, category, amount, month — special row `category='total'` stores the overall monthly budget
 - **categories**: id, name, parent_id, icon, color, type (0=expense, 1=income) — seeded with 36 expense + 6 income categories
 - **ai_corrections**: id, input_text, ai_category, user_category, created_at — stores AI correction feedback
+- Demo data is auto-seeded when `bill` table is empty (4 months of realistic income/expense records + budget)
 
 ### AI services
 
-`service/AIService.ets` contains all DeepSeek API communication:
-- `chatWithAI()` — General chat for the AI assistant page (AIPage)
-- `parseAccountingText()` — NL-to-bill parser: extracts amount, category, date, remark, billType from free-text like "今天午饭花了35元"
-- `suggestCategory()` — Recommends a category based on remark text (used in AddBillSheet with debounce)
-- `parseOCRText()` — Parses raw OCR output from receipt images into structured transaction data
-- `saveApiKey()` / `getStoredApiKey()` — Persists DeepSeek API key in Preferences
-
-API keys are stored via `@kit.ArkData` preferences (key: `deepseek_api_key`).
+`service/AIService.ets` contains all AI API communication, using two providers:
+- **智谱 GLM-4-Flash** (primary, free): `chatWithAI()` → `chatWithGlm()` — General chat for the AI assistant page (AIPage)
+- **DeepSeek** (secondary): `suggestCategory()` — Recommends a category based on remark text (used in AddBillSheet with debounce)
+- `saveApiKey()` / `getStoredApiKey()` — Persists API key in Preferences (key: `glm_api_key`)
 
 ### Notification service
 
