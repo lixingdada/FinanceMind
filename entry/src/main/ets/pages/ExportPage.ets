@@ -29,6 +29,15 @@ struct ExportPage {
     }
   }
 
+  private async writeCsv(path: string, csv: string): Promise<void> {
+    const file: fileIo.File = await fileIo.open(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
+    try {
+      await fileIo.write(file.fd, csv);
+    } finally {
+      await fileIo.close(file);
+    }
+  }
+
   async doExport(): Promise<void> {
     this.isExporting = true;
     this.resultVisible = false;
@@ -79,17 +88,13 @@ struct ExportPage {
       let actualPath = '';
 
       try {
-        const file = fileIo.openSync(downloadPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
-        fileIo.writeSync(file.fd, csv);
-        fileIo.closeSync(file);
+        await this.writeCsv(downloadPath, csv);
         actualPath = downloadPath;
       } catch (_accessError) {
         // Fallback to app sandbox
         const filesDir = context.filesDir;
         const filePath = filesDir + '/' + fileName;
-        const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
-        fileIo.writeSync(file.fd, csv);
-        fileIo.closeSync(file);
+        await this.writeCsv(filePath, csv);
         actualPath = filePath;
       }
 
